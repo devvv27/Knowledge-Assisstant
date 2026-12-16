@@ -4,50 +4,101 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Knowledge Assistant</title>
-    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 10h9a5 5 0 0 1 5 5v7H14a5 5 0 0 1-5-5z' fill='white'/></svg>" />
+    <link rel="stylesheet" href="/static/styles.css?v=3" />
   </head>
   <body>
-    <div class="bg-shape bg-one"></div>
-    <div class="bg-shape bg-two"></div>
+    <div class="app">
+      <!-- ============ Sidebar ============ -->
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M9 10h9a5 5 0 0 1 5 5v7H14a5 5 0 0 1-5-5z" /></svg>
+          </div>
+          <div>
+            <div class="brand-name">Knowledge Assistant</div>
+            <div class="status" id="status"><span class="dot"></span><span id="statusText">Connecting…</span></div>
+          </div>
+        </div>
 
-    <main class="layout">
-      <aside class="sidebar">
-        <h1>Knowledge Hub</h1>
-        <p class="muted">Upload up to 40 resources and select what should ground each answer.</p>
+        <button class="btn btn-primary btn-block" id="newChatBtn" type="button">
+          <svg viewBox="0 0 24 24" class="icon"><path d="M12 5v14M5 12h14" /></svg>
+          New chat
+        </button>
 
-        <section class="card">
-          <h2>Upload File</h2>
-          <input id="fileInput" type="file" accept=".pdf,.docx,.xlsx" />
-          <button id="uploadBtn">Upload</button>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Knowledge hub</h2>
+            <span class="count" id="docCount">0 / {{ max_docs }}</span>
+          </div>
+
+          <label class="dropzone" id="dropzone">
+            <input id="fileInput" type="file" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.md" hidden />
+            <svg viewBox="0 0 24 24" class="icon"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+            <span><strong>Drop files</strong> or click to upload</span>
+            <small>PDF, Word, Excel, CSV, TXT, Markdown</small>
+          </label>
+
+          <form class="url-form" id="urlForm">
+            <input id="urlInput" type="text" inputmode="url" placeholder="Add a web page URL" autocomplete="off" />
+            <button class="btn btn-icon" type="submit" title="Add URL" aria-label="Add URL">
+              <svg viewBox="0 0 24 24" class="icon"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          </form>
+
+          <div class="doc-toolbar" id="docToolbar" hidden>
+            <span id="selectedCount">0 selected</span>
+            <div>
+              <button class="link-btn" type="button" id="selectAllBtn">All</button>
+              <button class="link-btn" type="button" id="selectNoneBtn">None</button>
+            </div>
+          </div>
+          <ul class="doc-list" id="docList"></ul>
+          <p class="empty-hint" id="docEmpty">No resources yet. Upload your resume, a job description or study notes to get started.</p>
         </section>
 
-        <section class="card">
-          <h2>Add URL</h2>
-          <input id="urlInput" type="url" placeholder="https://example.com/docs" />
-          <button id="urlBtn">Ingest URL</button>
-        </section>
-
-        <section class="card">
-          <h2>Resources</h2>
-          <div id="docList" class="doc-list"></div>
+        <section class="panel panel-history">
+          <div class="panel-head"><h2>Recent chats</h2></div>
+          <ul class="history-list" id="historyList"></ul>
         </section>
       </aside>
 
-      <section class="chat-shell">
-        <header>
-          <h2>Grounded Q&A</h2>
-          <p>Answers are generated only from selected resources with location-aware citations.</p>
+      <!-- ============ Main ============ -->
+      <main class="main">
+        <header class="topbar">
+          <button class="btn btn-icon mobile-only" id="menuBtn" type="button" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" class="icon"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <div class="topbar-title" id="chatTitle">New chat</div>
+          <label class="model-picker" title="Answer model (Ollama)">
+            <svg viewBox="0 0 24 24" class="icon"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5" /></svg>
+            <select id="modelSelect"></select>
+          </label>
         </header>
 
-        <div id="chatLog" class="chat-log"></div>
+        <div class="chat" id="chat">
+          <div class="welcome" id="welcome">
+            <h1>What do you want to know?</h1>
+            <p>Upload any document and just ask. Get explanations, summaries, revision notes or interview questions, each with the exact quote and the page, row or section it came from.</p>
+            <div class="suggestions" id="suggestions"></div>
+          </div>
+          <div class="messages" id="messages"></div>
+        </div>
 
-        <form id="chatForm" class="chat-form">
-          <textarea id="questionInput" rows="3" placeholder="Ask a question about your selected resources"></textarea>
-          <button type="submit">Ask</button>
+        <form class="composer" id="composer">
+          <div class="composer-box">
+            <textarea id="questionInput" rows="1" placeholder="Ask anything, or say “summarize this”…" autocomplete="off"></textarea>
+            <button class="btn send" id="sendBtn" type="submit" aria-label="Send">
+              <svg viewBox="0 0 24 24" class="icon icon-send"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              <svg viewBox="0 0 24 24" class="icon icon-stop"><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>
+            </button>
+          </div>
+          <div class="composer-hint" id="composerHint">Enter to send · Shift+Enter for a new line</div>
         </form>
-      </section>
-    </main>
+      </main>
+    </div>
 
-    <script src="/static/app.js"></script>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <script src="/static/app.js?v=3"></script>
   </body>
 </html>

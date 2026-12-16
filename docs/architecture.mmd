@@ -1,14 +1,21 @@
 flowchart LR
-    A[User Uploads Files or URL] --> B[Ingestion Service]
-    B --> C[Parser Layer\nPDF OCR/Extract\nDOCX Sections\nXLSX Tab/Row\nWeb Section Extract]
-    C --> D[Chunking + Metadata Mapper\n(page/tab-row/section)]
-    D --> E[Embedding Model\nall-MiniLM-L6-v2]
-    E --> M[(SQLite\nDocuments + Chunks + Embeddings + Sessions)]
+    subgraph Ingestion
+        A[Upload files / add URL] --> B[Parser layer<br/>PDF pages + OCR fallback<br/>DOCX sections in body order<br/>XLSX/CSV header-aware rows<br/>Web: boilerplate-stripped sections]
+        B --> C[Sentence-aligned chunker<br/>never crosses a page/row/section]
+        C --> D[Embeddings<br/>all-MiniLM-L6-v2]
+        D --> M[(SQLite<br/>documents, chunks + float32 vectors,<br/>sessions, messages)]
+    end
 
-    U[User Chat UI] --> S[Select/Unselect Resource State]
-    S --> Q[Query API]
-    Q --> G[Retriever\nSQL filter selected docs + cosine search]
-    M --> G
-    G --> H[LLM Orchestrator\nLocal Ollama chat API]
-    H --> I[Citation Engine\nDirect quote + source + location]
-    I --> U
+    subgraph Query
+        U[Chat UI<br/>select / unselect resources] --> Q[/api/chat - streaming/]
+        Q --> R[Follow-up rewriter<br/>small model: llama3.2]
+        R --> H[Hybrid retriever<br/>BM25 + dense cosine<br/>RRF fusion + MMR]
+        M --> X[In-memory index<br/>filtered by selected doc ids]
+        X --> H
+        H --> G{Relevance gate}
+        G -- weak evidence --> N[Not found<br/>no LLM call]
+        G -- strong evidence --> L[Answer model: llama3.1<br/>numbered sources, inline [n] citations]
+        L --> E[Citation engine<br/>parse [n], best supporting sentence,<br/>page / tab+row / section]
+        E --> U
+        N --> U
+    end

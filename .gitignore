@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Local data (database, uploaded documents)
+app/data/
+
+# Secrets / local config
+.env
+
+# Scratch
+temp_extraction/
+*.log
